@@ -576,14 +576,20 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
             setStride(conv_image, temp_image.widthStep());
             conv_image.SetData(temp_image.imageData(), temp_image.width() * temp_image.height() * temp_image.depth());
 
-            if (depth == IPL_DEPTH_8U) {
+            // Pick the right target pixel format based on bit depth, raw mode, and channel count
+            boolean isRawMode = (imageMode == FrameGrabber.ImageMode.RAW);
+            boolean isSingleChannel = (temp_image.nChannels() == 1);
+            int targetPixelFormat;
 
-                setPixelFormat(conv_image, imageMode == FrameGrabber.ImageMode.RAW ? PIXEL_FORMAT_RAW8
-                        : temp_image.nChannels() == 1 ? PIXEL_FORMAT_MONO8 : PIXEL_FORMAT_BGR);
+            if (depth == IPL_DEPTH_8U) {
+                int nonRaw8BitFormat = isSingleChannel ? PIXEL_FORMAT_MONO8 : PIXEL_FORMAT_BGR;
+                targetPixelFormat = isRawMode ? PIXEL_FORMAT_RAW8 : nonRaw8BitFormat;
             } else {
-                setPixelFormat(conv_image, imageMode == FrameGrabber.ImageMode.RAW ? PIXEL_FORMAT_RAW16
-                        : temp_image.nChannels() == 1 ? PIXEL_FORMAT_MONO16 : PIXEL_FORMAT_RGB16);
+                int nonRaw16BitFormat = isSingleChannel ? PIXEL_FORMAT_MONO16 : PIXEL_FORMAT_RGB16;
+                targetPixelFormat = isRawMode ? PIXEL_FORMAT_RAW16 : nonRaw16BitFormat;
             }
+
+            setPixelFormat(conv_image, targetPixelFormat);
             if (depth != IPL_DEPTH_8U && conv_image.GetPixelFormat() == format && conv_image.GetStride() == stride) {
                 // we just need a copy to swap bytes..
                 ShortBuffer in = imageData.asByteBuffer().order(frameEndian).asShortBuffer();
