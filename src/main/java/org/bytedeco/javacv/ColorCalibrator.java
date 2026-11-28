@@ -94,24 +94,8 @@ public class ColorCalibrator {
         //System.out.println("RMSE: " + RMSE + " R2: " + R2);
         //System.out.println("b2 =\n" + b2);
 
-        device.colorMixingMatrix = CvMat.create(3, 3);
-        device.additiveLight     = CvMat.create(3, 1);
-        for (int i = 0; i < 3; i++) {
-            double x0 = x.get(i*4  );
-            double x1 = x.get(i*4+1);
-            double x2 = x.get(i*4+2);
-            double x3 = x.get(i*4+3);
-            device.colorMixingMatrix.put(i*3  , x0);
-            device.colorMixingMatrix.put(i*3+1, x1);
-            device.colorMixingMatrix.put(i*3+2, x2);
-            device.additiveLight    .put(i,     x3);
-        }
-
-        //System.out.println(device.colorMixingMatrix);
-        //System.out.println(device.additiveLight);
-
-        device.colorR2 = R2;
-        return device.avgColorErr = RMSE;
+        // Store the solved color calibration on the device
+        return device.applyColorCalibration(x, RMSE, R2);
     }
 
 }

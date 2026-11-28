@@ -348,6 +348,25 @@ public class ProjectiveDevice {
         return order;
     }
 
+    // Applies solved color calibration parameters as computed in ColorCalibration class
+    public double applyColorCalibration(CvMat solutionVector, double rmse, double r2) {
+        colorMixingMatrix = CvMat.create(3, 3);
+        additiveLight     = CvMat.create(3, 1);
+        for (int i = 0; i < 3; i++) {
+            double x0 = solutionVector.get(i*4  );
+            double x1 = solutionVector.get(i*4+1);
+            double x2 = solutionVector.get(i*4+2);
+            double x3 = solutionVector.get(i*4+3);
+            colorMixingMatrix.put(i*3  , x0);
+            colorMixingMatrix.put(i*3+1, x1);
+            colorMixingMatrix.put(i*3+2, x2);
+            additiveLight    .put(i,     x3);
+        }
+
+        colorR2 = r2;
+        return avgColorErr = rmse;
+    }
+
 //    public double getNominalDistance(int objectWidth, int objectHeight) {
 //        double f = (cameraMatrix.get(0)+cameraMatrix.get(4))/(2*cameraMatrix.get(8));
 //        double imageSize = Math.sqrt(imageWidth *imageWidth +
