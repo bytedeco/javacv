@@ -483,6 +483,15 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
                 image.GetBayerTileFormat());
     }
 
+    boolean canReturnRawBufferDirectly(int depth, ByteOrder frameEndian, int numChannels, boolean colorBayer) {
+        boolean isNativeByteOrder = (depth == IPL_DEPTH_8U || frameEndian.equals(ByteOrder.nativeOrder()));
+        boolean imageModeRaw = (imageMode == FrameGrabber.ImageMode.RAW);
+        boolean imageModeColor = (imageMode == FrameGrabber.ImageMode.COLOR && numChannels == 3);
+        boolean imageModeGreyscale = (imageMode == FrameGrabber.ImageMode.GRAY && numChannels == 1 && !colorBayer);
+
+        return isNativeByteOrder && (imageModeRaw || imageModeColor || imageModeGreyscale);
+    }
+
     public Frame grab() throws FrameGrabber.Exception {
         Error error = camera.RetrieveBuffer(raw_image);
         if (error.notEquals(PGRERROR_OK)) {
@@ -511,9 +520,7 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
                 || format == PIXEL_FORMAT_444YUV8;
         BytePointer imageData = raw_image.GetData().capacity(raw_image.GetDataSize());
 
-        if ((depth == IPL_DEPTH_8U || frameEndian.equals(ByteOrder.nativeOrder()))
-                && (imageMode == FrameGrabber.ImageMode.RAW || (imageMode == FrameGrabber.ImageMode.COLOR && numChannels == 3)
-                || (imageMode == FrameGrabber.ImageMode.GRAY && numChannels == 1 && !colorbayer))) {
+        if (canReturnRawBufferDirectly(depth, frameEndian, numChannels, colorbayer)) {
             if (return_image == null) {
                 return_image = IplImage.createHeader(w, h, depth, numChannels);
             }
