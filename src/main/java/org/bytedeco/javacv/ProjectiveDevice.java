@@ -25,6 +25,8 @@ package org.bytedeco.javacv;
 import java.io.File;
 import java.nio.FloatBuffer;
 import java.util.Arrays;
+import java.util.Objects;
+
 import org.bytedeco.opencv.global.opencv_core;
 
 import org.bytedeco.opencv.opencv_calib3d.*;
@@ -784,12 +786,17 @@ public class ProjectiveDevice {
         }
         write(filename, allDevices);
     }
+    // Overridden by subclasses to identify which group section they belong to when serializing
+    protected String getDeviceGroupName() {
+        return null;
+    }
+
     public static void write(String filename, ProjectiveDevice ... devices) {
         FileStorage fs = new FileStorage(filename, FileStorage.WRITE);
 
         shiftLeft(shiftLeft(fs, "Cameras"), "[");
         for (ProjectiveDevice d : devices) {
-            if (d instanceof CameraDevice) {
+            if (Objects.equals(d.getDeviceGroupName(), "Cameras")) {
                 opencv_core.write(fs, d.getSettings().getName());
             }
         }
@@ -797,7 +804,7 @@ public class ProjectiveDevice {
 
         shiftLeft(shiftLeft(fs, "Projectors"), "[");
         for (ProjectiveDevice d : devices) {
-            if (d instanceof ProjectorDevice) {
+            if (Objects.equals(d.getDeviceGroupName(), "Projectors")) {
                 opencv_core.write(fs, d.getSettings().getName());
             }
         }

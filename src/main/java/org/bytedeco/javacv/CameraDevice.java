@@ -514,6 +514,11 @@ public class CameraDevice extends ProjectiveDevice {
         }
     }
 
+    @Override
+    protected String getDeviceGroupName() {
+        return "Cameras";
+    }
+
     public static CameraDevice[] read(String filename) throws Exception {
         FileStorage fs = new FileStorage(filename, FileStorage.READ);
         CameraDevice[] devices = read(fs);
