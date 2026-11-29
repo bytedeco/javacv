@@ -25,6 +25,8 @@ package org.bytedeco.javacv;
 import java.io.File;
 import java.nio.FloatBuffer;
 import java.util.Arrays;
+import java.util.Objects;
+
 import org.bytedeco.opencv.global.opencv_core;
 
 import org.bytedeco.opencv.opencv_calib3d.*;
@@ -344,6 +346,25 @@ public class ProjectiveDevice {
             }
         }
         return order;
+    }
+
+    // Applies solved color calibration parameters as computed in ColorCalibration class
+    public double applyColorCalibration(CvMat solutionVector, double rmse, double r2) {
+        colorMixingMatrix = CvMat.create(3, 3);
+        additiveLight     = CvMat.create(3, 1);
+        for (int i = 0; i < 3; i++) {
+            double x0 = solutionVector.get(i*4  );
+            double x1 = solutionVector.get(i*4+1);
+            double x2 = solutionVector.get(i*4+2);
+            double x3 = solutionVector.get(i*4+3);
+            colorMixingMatrix.put(i*3  , x0);
+            colorMixingMatrix.put(i*3+1, x1);
+            colorMixingMatrix.put(i*3+2, x2);
+            additiveLight    .put(i,     x3);
+        }
+
+        colorR2 = r2;
+        return avgColorErr = rmse;
     }
 
 //    public double getNominalDistance(int objectWidth, int objectHeight) {
@@ -784,12 +805,17 @@ public class ProjectiveDevice {
         }
         write(filename, allDevices);
     }
+    // Overridden by subclasses to identify which group section they belong to when serializing
+    protected String getDeviceGroupName() {
+        return null;
+    }
+
     public static void write(String filename, ProjectiveDevice ... devices) {
         FileStorage fs = new FileStorage(filename, FileStorage.WRITE);
 
         shiftLeft(shiftLeft(fs, "Cameras"), "[");
         for (ProjectiveDevice d : devices) {
-            if (d instanceof CameraDevice) {
+            if (Objects.equals(d.getDeviceGroupName(), "Cameras")) {
                 opencv_core.write(fs, d.getSettings().getName());
             }
         }
@@ -797,7 +823,7 @@ public class ProjectiveDevice {
 
         shiftLeft(shiftLeft(fs, "Projectors"), "[");
         for (ProjectiveDevice d : devices) {
-            if (d instanceof ProjectorDevice) {
+            if (Objects.equals(d.getDeviceGroupName(), "Projectors")) {
                 opencv_core.write(fs, d.getSettings().getName());
             }
         }
