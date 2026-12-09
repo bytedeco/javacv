@@ -549,10 +549,12 @@ public class FFmpegFrameRecorder extends FrameRecorder {
 //            oformat.video_codec(video_codec.id());
 
             AVRational frame_rate = av_d2q(frameRate, 1001000);
-            AVRational supported_framerates = video_codec.supported_framerates();
-            if (supported_framerates != null) {
-                int idx = av_find_nearest_q_idx(frame_rate, supported_framerates);
-                frame_rate = supported_framerates.position(idx);
+            PointerPointer supported_framerates = new PointerPointer(1);
+            if (avcodec_get_supported_config(null, video_codec, AV_CODEC_CONFIG_FRAME_RATE, 0, supported_framerates, (IntPointer)null) >= 0
+                    && supported_framerates.get() != null) {
+                AVRational framerates = new AVRational(supported_framerates.get());
+                int idx = av_find_nearest_q_idx(frame_rate, framerates);
+                frame_rate = framerates.position(idx);
             }
 
             /* add a video output stream */
@@ -745,11 +747,20 @@ public class FFmpegFrameRecorder extends FrameRecorder {
             } else {
                 // use AV_SAMPLE_FMT_S16 by default, if available
                 audio_c.sample_fmt(AV_SAMPLE_FMT_FLTP);
-                IntPointer formats = audio_c.codec().sample_fmts();
-                for (int i = 0; formats.get(i) != -1; i++) {
-                    if (formats.get(i) == AV_SAMPLE_FMT_S16) {
+                PointerPointer supported_formats = new PointerPointer(1);
+                IntPointer num_formats = new IntPointer(1);
+                if (avcodec_get_supported_config(null, audio_c.codec(), AV_CODEC_CONFIG_SAMPLE_FORMAT, 0, supported_formats, num_formats) >= 0) {
+                    if (supported_formats.get() == null) {
+                        // the codec accepts every sample format
                         audio_c.sample_fmt(AV_SAMPLE_FMT_S16);
-                        break;
+                    } else {
+                        IntPointer formats = new IntPointer(supported_formats.get());
+                        for (int i = 0; i < num_formats.get(); i++) {
+                            if (formats.get(i) == AV_SAMPLE_FMT_S16) {
+                                audio_c.sample_fmt(AV_SAMPLE_FMT_S16);
+                                break;
+                            }
+                        }
                     }
                 }
             }
