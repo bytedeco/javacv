@@ -370,6 +370,11 @@ public class ProjectorDevice extends ProjectiveDevice {
         return attenuation;
     }
 
+    @Override
+    protected String getDeviceGroupName() {
+        return "Projectors";
+    }
+
     public static ProjectorDevice[] read(String filename) throws Exception {
         FileStorage fs = new FileStorage(filename, FileStorage.READ);
         ProjectorDevice[] devices = read(fs);

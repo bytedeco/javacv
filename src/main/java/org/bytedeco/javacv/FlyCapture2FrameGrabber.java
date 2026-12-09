@@ -483,6 +483,42 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
                 image.GetBayerTileFormat());
     }
 
+    boolean canReturnRawBufferDirectly(int depth, ByteOrder frameEndian, int numChannels, boolean colorBayer) {
+        boolean isNativeByteOrder = (depth == IPL_DEPTH_8U || frameEndian.equals(ByteOrder.nativeOrder()));
+        boolean imageModeRaw = (imageMode == FrameGrabber.ImageMode.RAW);
+        boolean imageModeColor = (imageMode == FrameGrabber.ImageMode.COLOR && numChannels == 3);
+        boolean imageModeGreyscale = (imageMode == FrameGrabber.ImageMode.GRAY && numChannels == 1 && !colorBayer);
+
+        return isNativeByteOrder && (imageModeRaw || imageModeColor || imageModeGreyscale);
+    }
+
+    long resolveSensorPattern(int bayerFormat) {
+        switch (bayerFormat) {
+            case BGGR:
+                return SENSOR_PATTERN_BGGR;
+            case GBRG:
+                return SENSOR_PATTERN_GBRG;
+            case GRBG:
+                return SENSOR_PATTERN_GRBG;
+            case RGGB:
+                return SENSOR_PATTERN_RGGB;
+            default:
+                return -1L;
+        }
+    }
+
+    void swapEndiannessIfNeeded(ByteBuffer bb, ByteOrder frameEndian, int depth, boolean alreadySwapped) {
+        boolean needsSwap = !alreadySwapped && depth != IPL_DEPTH_8U;
+
+        if (needsSwap && !frameEndian.equals(ByteOrder.nativeOrder())) {
+            // ack, the camera's endianness doesn't correspond to our machine ...
+            // swap bytes of 16-bit images
+            ShortBuffer in = bb.order(frameEndian).asShortBuffer();
+            ShortBuffer out = bb.order(ByteOrder.nativeOrder()).asShortBuffer();
+            out.put(in);
+        }
+    }
+
     public Frame grab() throws FrameGrabber.Exception {
         Error error = camera.RetrieveBuffer(raw_image);
         if (error.notEquals(PGRERROR_OK)) {
@@ -511,9 +547,7 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
                 || format == PIXEL_FORMAT_444YUV8;
         BytePointer imageData = raw_image.GetData().capacity(raw_image.GetDataSize());
 
-        if ((depth == IPL_DEPTH_8U || frameEndian.equals(ByteOrder.nativeOrder()))
-                && (imageMode == FrameGrabber.ImageMode.RAW || (imageMode == FrameGrabber.ImageMode.COLOR && numChannels == 3)
-                || (imageMode == FrameGrabber.ImageMode.GRAY && numChannels == 1 && !colorbayer))) {
+        if (canReturnRawBufferDirectly(depth, frameEndian, numChannels, colorbayer)) {
             if (return_image == null) {
                 return_image = IplImage.createHeader(w, h, depth, numChannels);
             }
@@ -542,14 +576,20 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
             setStride(conv_image, temp_image.widthStep());
             conv_image.SetData(temp_image.imageData(), temp_image.width() * temp_image.height() * temp_image.depth());
 
-            if (depth == IPL_DEPTH_8U) {
+            // Pick the right target pixel format based on bit depth, raw mode, and channel count
+            boolean isRawMode = (imageMode == FrameGrabber.ImageMode.RAW);
+            boolean isSingleChannel = (temp_image.nChannels() == 1);
+            int targetPixelFormat;
 
-                setPixelFormat(conv_image, imageMode == FrameGrabber.ImageMode.RAW ? PIXEL_FORMAT_RAW8
-                        : temp_image.nChannels() == 1 ? PIXEL_FORMAT_MONO8 : PIXEL_FORMAT_BGR);
+            if (depth == IPL_DEPTH_8U) {
+                int nonRaw8BitFormat = isSingleChannel ? PIXEL_FORMAT_MONO8 : PIXEL_FORMAT_BGR;
+                targetPixelFormat = isRawMode ? PIXEL_FORMAT_RAW8 : nonRaw8BitFormat;
             } else {
-                setPixelFormat(conv_image, imageMode == FrameGrabber.ImageMode.RAW ? PIXEL_FORMAT_RAW16
-                        : temp_image.nChannels() == 1 ? PIXEL_FORMAT_MONO16 : PIXEL_FORMAT_RGB16);
+                int nonRaw16BitFormat = isSingleChannel ? PIXEL_FORMAT_MONO16 : PIXEL_FORMAT_RGB16;
+                targetPixelFormat = isRawMode ? PIXEL_FORMAT_RAW16 : nonRaw16BitFormat;
             }
+
+            setPixelFormat(conv_image, targetPixelFormat);
             if (depth != IPL_DEPTH_8U && conv_image.GetPixelFormat() == format && conv_image.GetStride() == stride) {
                 // we just need a copy to swap bytes..
                 ShortBuffer in = imageData.asByteBuffer().order(frameEndian).asShortBuffer();
@@ -570,16 +610,7 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
                     throw new FrameGrabber.Exception("raw_image.Convert Error " + error);
                 }
             }
-            if (!alreadySwapped && depth != IPL_DEPTH_8U
-                    && !frameEndian.equals(ByteOrder.nativeOrder())) {
-
-                // ack, the camera's endianness doesn't correspond to our machine ...
-                // swap bytes of 16-bit images
-                ByteBuffer bb = temp_image.getByteBuffer();
-                ShortBuffer in = bb.order(frameEndian).asShortBuffer();
-                ShortBuffer out = bb.order(ByteOrder.nativeOrder()).asShortBuffer();
-                out.put(in);
-            }
+            swapEndiannessIfNeeded(temp_image.getByteBuffer(), frameEndian, depth, alreadySwapped);
             if (imageMode == FrameGrabber.ImageMode.COLOR && numChannels == 1 && !coloryuv && !colorbayer) {
                 cvCvtColor(temp_image, return_image, CV_GRAY2BGR);
             } else if (imageMode == FrameGrabber.ImageMode.GRAY && (colorbayer || colorrgb)) {
@@ -587,23 +618,7 @@ public class FlyCapture2FrameGrabber extends FrameGrabber {
             }
         }
 
-        int bayerFormat = cameraInfo.bayerTileFormat();
-        switch (bayerFormat) {
-            case BGGR:
-                sensorPattern = SENSOR_PATTERN_BGGR;
-                break;
-            case GBRG:
-                sensorPattern = SENSOR_PATTERN_GBRG;
-                break;
-            case GRBG:
-                sensorPattern = SENSOR_PATTERN_GRBG;
-                break;
-            case RGGB:
-                sensorPattern = SENSOR_PATTERN_RGGB;
-                break;
-            default:
-                sensorPattern = -1L;
-        }
+        sensorPattern = resolveSensorPattern(cameraInfo.bayerTileFormat());
 
         TimeStamp timeStamp = raw_image.GetTimeStamp();
         timestamp = timeStamp.seconds() * 1000000L + timeStamp.microSeconds();
