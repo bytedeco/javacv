@@ -599,9 +599,21 @@ public class Java2DFrameConverter extends FrameConverter<BufferedImage> {
             return null;
         }
         int type = getBufferedImageType(frame);
+        int dataType = DataBuffer.TYPE_UNDEFINED;
+        switch (frame.imageDepth) {
+            case Frame.DEPTH_UBYTE:
+            case Frame.DEPTH_BYTE:   dataType = DataBuffer.TYPE_BYTE;   break;
+            case Frame.DEPTH_USHORT: dataType = DataBuffer.TYPE_USHORT; break;
+            case Frame.DEPTH_SHORT:  dataType = DataBuffer.TYPE_SHORT;  break;
+            case Frame.DEPTH_INT:    dataType = DataBuffer.TYPE_INT;    break;
+            case Frame.DEPTH_FLOAT:  dataType = DataBuffer.TYPE_FLOAT;  break;
+            case Frame.DEPTH_DOUBLE: dataType = DataBuffer.TYPE_DOUBLE; break;
+        }
 
         if (bufferedImage == null || bufferedImage.getWidth() != frame.imageWidth
-                || bufferedImage.getHeight() != frame.imageHeight || bufferedImage.getType() != type) {
+                || bufferedImage.getHeight() != frame.imageHeight || bufferedImage.getType() != type
+                || bufferedImage.getSampleModel().getNumBands() != frame.imageChannels
+                || bufferedImage.getSampleModel().getDataType() != dataType) {
             bufferedImage = type == BufferedImage.TYPE_CUSTOM || cs != null ? null
                     : new BufferedImage(frame.imageWidth, frame.imageHeight, type);
         }

@@ -23,6 +23,7 @@
 package org.bytedeco.javacv;
 
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
 import java.awt.image.DataBufferByte;
 import java.awt.image.DataBufferInt;
 import java.awt.image.WritableRaster;
@@ -212,6 +213,31 @@ public class FrameConverterTest {
             }
             converter.close();
         }
+    }
+
+    @Test public void testJava2DFrameConverterChangingDepth() {
+        System.out.println("Java2DFrameConverterChangingDepth");
+
+        // the same converter gets frames of the same size but with different depths and channels
+        int[] depths = {Frame.DEPTH_USHORT, Frame.DEPTH_SHORT, Frame.DEPTH_INT, Frame.DEPTH_FLOAT,
+                        Frame.DEPTH_DOUBLE, Frame.DEPTH_USHORT, Frame.DEPTH_UBYTE};
+        int[] dataTypes = {DataBuffer.TYPE_USHORT, DataBuffer.TYPE_SHORT, DataBuffer.TYPE_INT, DataBuffer.TYPE_FLOAT,
+                           DataBuffer.TYPE_DOUBLE, DataBuffer.TYPE_USHORT, DataBuffer.TYPE_BYTE};
+        int[] channels = {3, 4, 1};
+        Java2DFrameConverter converter = new Java2DFrameConverter();
+        for (int i = 0; i < depths.length; i++) {
+            for (int j = 0; j < channels.length; j++) {
+                Frame frame = new Frame(640 + 1, 480, depths[i], channels[j]);
+                BufferedImage image = converter.convert(frame);
+                assertEquals(640 + 1, image.getWidth());
+                assertEquals(480, image.getHeight());
+                assertEquals(channels[j], image.getSampleModel().getNumBands());
+                assertEquals(dataTypes[i], image.getSampleModel().getDataType());
+                assertSame(image, converter.convert(frame));
+                frame.close();
+            }
+        }
+        converter.close();
     }
 
     @Test public void testOpenCVFrameConverter() {
