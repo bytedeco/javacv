@@ -241,7 +241,7 @@ public class Java2DFrameConverter extends FrameConverter<BufferedImage> {
                 if (channels > 1) {
                     for (int x = 0; x < w; x+=channels) {
                         for (int z = 0; z < channels; z++) {
-                            int in = srcBuf.get(srcBufferIndex++);
+                            int in = srcBuf.get(srcBufferIndex++) & 0xFFFF;
                             short out;
                             if (gamma == 1.0) {
                                 out = (short)in;
