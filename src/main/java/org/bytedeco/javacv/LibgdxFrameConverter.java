@@ -77,19 +77,8 @@ public class LibgdxFrameConverter extends FrameConverter<Pixmap> {
         ByteBuffer frameBuffer = ((ByteBuffer) frame.image[0]).duplicate();
         ByteBuffer pixmapBuffer = pixmap.getPixels();
         pixmapBuffer.position(0);
-        frameBuffer.rewind();
 
-        int numPixels = frame.imageWidth * frame.imageHeight;
-        for (int i = 0; i < numPixels; i++) {
-            byte b = frameBuffer.get();
-            byte g = frameBuffer.get();
-            byte r = frameBuffer.get();
-
-            pixmapBuffer.put(r);
-            pixmapBuffer.put(g);
-            pixmapBuffer.put(b);
-            pixmapBuffer.put((byte) -1);// alpha always set to 255
-        }
+        bgr2rgba(frameBuffer, frame.imageWidth, frame.imageHeight, frame.imageStride, pixmapBuffer);
 
         pixmapBuffer.flip();
         return pixmap;
@@ -111,9 +100,34 @@ public class LibgdxFrameConverter extends FrameConverter<Pixmap> {
         ByteBuffer frameBuffer = ((ByteBuffer) frame.image[0]).duplicate();
         ByteBuffer pixmapBuffer = pixmap.getPixels();
         pixmapBuffer.position(0);
-        frameBuffer.rewind();
-        pixmapBuffer.put(frameBuffer);
+        copyRows(frameBuffer, frame.imageWidth * 4, frame.imageHeight, frame.imageStride, pixmapBuffer);
         pixmapBuffer.flip();
         return pixmap;
+    }
+
+    /** Copies BGR pixels to RGBA, skipping the padding at the end of each row of {@code in}. */
+    static void bgr2rgba(ByteBuffer in, int width, int height, int stride, ByteBuffer out) {
+        for (int y = 0; y < height; y++) {
+            in.position(y * stride);
+            for (int x = 0; x < width; x++) {
+                byte b = in.get();
+                byte g = in.get();
+                byte r = in.get();
+
+                out.put(r);
+                out.put(g);
+                out.put(b);
+                out.put((byte) -1);// alpha always set to 255
+            }
+        }
+    }
+
+    /** Copies {@code rowBytes} bytes of each row, skipping the padding at the end of each row of {@code in}. */
+    static void copyRows(ByteBuffer in, int rowBytes, int height, int stride, ByteBuffer out) {
+        for (int y = 0; y < height; y++) {
+            in.limit(y * stride + rowBytes);
+            in.position(y * stride);
+            out.put(in);
+        }
     }
 }
